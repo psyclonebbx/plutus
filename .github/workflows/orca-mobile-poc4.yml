@@ -1,0 +1,82 @@
+name: orca-mobile-poc4
+on:
+  push:
+    branches: [poc/orca-mobile]
+    paths: ['.github/workflows/orca-mobile-poc4.yml']
+
+jobs:
+  poc4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Login + cold deeplink with SID polling
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -x
+            mkdir -p out
+            adb install -r apk/app.apk
+            adb shell am start -W -n com.orcascan.bulkbarcodescanner/com.orcascan.bulkbarcodescanner.MainActivity
+            sleep 12
+            adb shell input tap 540 1040
+            sleep 3
+            adb shell input tap 540 916
+            sleep 1
+            adb shell input text "orca.001@psyclone.biz.id"
+            sleep 1
+            adb shell input keyevent 61
+            sleep 1
+            adb shell input text "Orca785f55a96a51Xy9!"
+            sleep 1
+            adb shell input keyevent 66
+            sleep 12
+            adb shell screencap -p /sdcard/50.png && adb pull /sdcard/50.png out/50_after_login.png || true
+
+            # start SSE and POLL for the sid
+            nohup curl -sN --max-time 180 https://relay.orcascan.com/connect > out/sse.txt 2>&1 &
+            SID=""
+            for i in $(seq 1 40); do
+              sleep 1
+              SID=$(grep -o '"_sid":"[^"]*"' out/sse.txt 2>/dev/null | head -1 | cut -d'"' -f4 || true)
+              if [ -n "$SID" ]; then echo "GOT SID after ${i}s: $SID"; break; fi
+            done
+            echo "SID=[$SID]"
+            echo "$SID" > out/sid.txt
+            if [ -z "$SID" ]; then echo "NO SID — aborting deeplink"; cat out/sse.txt; exit 1; fi
+
+            # cold start deep link
+            adb shell am force-stop com.orcascan.bulkbarcodescanner
+            sleep 2
+            adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "orcascan://connect?sid=$SID"
+            for t in 5 10 15 20; do
+              sleep 5
+              adb shell screencap -p /sdcard/d$t.png && adb pull /sdcard/d$t.png out/5${t}_dialog.png || true
+            done
+            adb shell uiautomator dump /sdcard/uid.xml && adb pull /sdcard/uid.xml out/uid.xml || true
+            adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+            sleep 10
+            echo "===== SSE CONTENT ====="
+            cat out/sse.txt || true
+            echo "===== END SSE ====="
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-poc4
+          path: out/
+          if-no-files-found: warn
