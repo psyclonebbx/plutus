@@ -1,0 +1,75 @@
+name: orca-mobile-poc1
+on:
+  push:
+    branches: [poc/orca-mobile]
+    paths: ['.github/workflows/orca-mobile-poc1.yml']
+
+jobs:
+  poc1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Login + connect deeplink
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -x
+            mkdir -p out
+            adb install -r apk/app.apk
+            adb shell am start -W -n com.orcascan.bulkbarcodescanner/com.orcascan.bulkbarcodescanner.MainActivity
+            sleep 15
+            # email field
+            adb shell input tap 540 910
+            sleep 1
+            adb shell input text "orca.001@psyclone.biz.id"
+            sleep 1
+            # password field
+            adb shell input tap 540 1062
+            sleep 1
+            adb shell input text "Orca785f55a96a51Xy9!"
+            sleep 1
+            adb shell screencap -p /sdcard/21.png && adb pull /sdcard/21.png out/21_filled.png || true
+            # hide keyboard and submit
+            adb shell input keyevent 4
+            sleep 1
+            adb shell input tap 541 1286
+            sleep 10
+            adb shell screencap -p /sdcard/22.png && adb pull /sdcard/22.png out/22_after_login.png || true
+            adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+            # OPEN RELAY SSE + GET SID
+            (curl -sN --max-time 120 https://relay.orcascan.com/connect > out/sse.txt 2>&1 &)
+            sleep 3
+            SID=$(grep -o '"_sid":"[^"]*"' out/sse.txt | head -1 | cut -d'"' -f4)
+            echo "SID=$SID"
+            echo "SID=$SID" > out/sid.txt
+            # TRIGGER DEEP LINK
+            adb shell am start -a android.intent.action.VIEW -d "orcascan://connect?sid=$SID"
+            sleep 4
+            adb shell screencap -p /sdcard/23.png && adb pull /sdcard/23.png out/23_dialog.png || true
+            adb shell uiautomator dump /sdcard/ui23.xml && adb pull /sdcard/ui23.xml out/23_dialog.xml || true
+            sleep 25
+            echo "===== SSE CONTENT ====="
+            cat out/sse.txt || true
+            echo "===== END SSE ====="
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-poc1
+          path: out/
+          if-no-files-found: warn
