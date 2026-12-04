@@ -1,0 +1,64 @@
+name: orca-mobile-login
+on:
+  push:
+    branches: [poc/orca-mobile]
+    paths: ['.github/workflows/orca-mobile-login.yml']
+
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Login flow
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -x
+            mkdir -p out
+            adb install -r apk/app.apk
+            adb shell am start -W -n com.orcascan.bulkbarcodescanner/com.orcascan.bulkbarcodescanner.MainActivity
+            sleep 15
+            adb shell screencap -p /sdcard/s0.png && adb pull /sdcard/s0.png out/10_launch.png || true
+            # tap "Continue with email" (540x1170 screenshot coords doubled)
+            adb shell input tap 540 1040
+            sleep 4
+            adb shell screencap -p /sdcard/s1.png && adb pull /sdcard/s1.png out/11_email_form.png || true
+            adb shell uiautomator dump /sdcard/ui1.xml && adb pull /sdcard/ui1.xml out/11_email_form.xml || true
+            echo "===== FORM UI DUMP ====="
+            cat out/11_email_form.xml || true
+            echo "===== END FORM UI DUMP ====="
+            # try typing into the focused field, tab to password, type, submit
+            adb shell input text 'orca.001@psyclone.biz.id'
+            sleep 1
+            adb shell input keyevent 61
+            sleep 1
+            adb shell input text 'Orca785f55a96a51Xy9!'
+            sleep 1
+            adb shell screencap -p /sdcard/s2.png && adb pull /sdcard/s2.png out/12_filled.png || true
+            adb shell input keyevent 66
+            sleep 10
+            adb shell screencap -p /sdcard/s3.png && adb pull /sdcard/s3.png out/13_after_submit.png || true
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+            echo "===== LOG DONE ====="
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-login
+          path: out/
+          if-no-files-found: warn
