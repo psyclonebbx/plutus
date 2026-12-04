@@ -1,0 +1,12 @@
+name: kvm-probe
+on:
+  push:
+    branches: [poc/orca-mobile]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: hello
+        run: |
+          echo "runner ok"
+          ls -l /dev/kvm || true
