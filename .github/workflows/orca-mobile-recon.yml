@@ -1,0 +1,49 @@
+name: orca-mobile-recon
+on:
+  push:
+    branches: [poc/orca-mobile]
+    paths: ['.github/workflows/orca-mobile-recon.yml']
+
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Device recon
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -x
+            mkdir -p out
+            adb install -r apk/app.apk
+            adb shell pm list packages | grep orcascan || true
+            adb shell am start -W -n com.orcascan.bulkbarcodescanner/com.orcascan.bulkbarcodescanner.MainActivity
+            sleep 25
+            adb shell screencap -p /sdcard/s1.png && adb pull /sdcard/s1.png out/01_launch.png || true
+            adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml out/01_launch.xml || true
+            echo "===== UI DUMP ====="
+            cat out/01_launch.xml || true
+            echo "===== END UI DUMP ====="
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-recon
+          path: out/
+          if-no-files-found: warn
