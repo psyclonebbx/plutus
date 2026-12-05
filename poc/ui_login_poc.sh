@@ -76,7 +76,7 @@ WS2=$(python3 -c "import json;d=json.load(open('out/ws2.json'));u=[p.get('webSoc
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_deeplink.json
 
 echo "=== click Confirm"
-python3 poc/cdp.py "$WS" poc/js/confirm3.js | tee out/confirm.json
+python3 poc/cdp.py "$WS" poc/js/confirm4.js | tee out/confirm.json
 sleep 8
 echo "===== SSE ====="
 cat out/sse.txt
