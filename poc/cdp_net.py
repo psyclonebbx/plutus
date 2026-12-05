@@ -24,6 +24,7 @@ def send(i, method, params=None):
 
 send(1, "Runtime.enable")
 send(2, "Network.enable")
+send(4, "Log.enable")
 r = send(3, "Runtime.evaluate", {
     "expression": js,
     "awaitPromise": True,
@@ -45,6 +46,10 @@ while time.time() < end:
         continue
     m = msg.get("method")
     p = msg.get("params", {}) or {}
+    if m == "Log.entryAdded":
+        e = p.get("entry", {}) or {}
+        print(json.dumps({"log": (e.get("text") or "")[:300], "level": e.get("level")}))
+        continue
     if m == "Runtime.consoleAPICalled":
         try:
             txt = " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))

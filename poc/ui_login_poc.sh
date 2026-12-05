@@ -65,7 +65,8 @@ sleep 2
 python3 poc/cdp.py "$WS" poc/js/init_state.js | tee out/state_after_login.json
 
 echo "=== network diag to relay"
-python3 poc/cdp_net.py "$WS" poc/js/diag_net.js 12 | tee out/netdiag.txt
+sed "s/PROBESID/$PSID/" poc/js/diag_net.js > out/diag_net_psid.js
+python3 poc/cdp_net.py "$WS" out/diag_net_psid.js 12 | tee out/netdiag.txt
 
 echo "=== dispatch Reconnect (dialog event)"
 python3 poc/cdp.py "$WS" poc/js/conflict6.js | tee out/conflict.json
