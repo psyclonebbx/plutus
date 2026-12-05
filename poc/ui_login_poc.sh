@@ -50,8 +50,11 @@ sleep 2
 python3 poc/cdp.py "$WS" poc/js/init_state.js | tee out/state_after_login.json
 
 echo "=== handle device-conflict dialog (Reconnect if present)"
-python3 poc/cdp.py "$WS" poc/js/handle_conflict.js | tee out/conflict.json
-sleep 4
+python3 poc/cdp.py "$WS" poc/js/conflict5.js | tee out/conflict.json
+XY=$(python3 -c "import json;d=json.loads(open('out/conflict.json').read().strip().splitlines()[-1]);print(d['x'],d['y']) if d.get('x') else None" 2>/dev/null)
+echo "conflict_tap_xy=[$XY]"
+[ -n "$XY" ] && adb shell input tap $XY
+sleep 5
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_conflict.json
 
 echo "=== relay SSE"
@@ -75,9 +78,13 @@ WS2=$(python3 -c "import json;d=json.load(open('out/ws2.json'));u=[p.get('webSoc
 [ -n "$WS2" ] && WS="$WS2"
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_deeplink.json
 
-echo "=== click Confirm"
-python3 poc/cdp.py "$WS" poc/js/confirm4.js | tee out/confirm.json
-sleep 8
+echo "=== click Confirm (real tap on coords)"
+python3 poc/cdp.py "$WS" poc/js/confirm5.js | tee out/confirm.json
+XY=$(python3 -c "import json;d=json.loads(open('out/confirm.json').read().strip().splitlines()[-1]);print(d['x'],d['y']) if d.get('x') else None" 2>/dev/null)
+echo "confirm_tap_xy=[$XY]"
+[ -n "$XY" ] && adb shell input tap $XY
+sleep 10
+python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_confirm.json
 echo "===== SSE ====="
 cat out/sse.txt
 echo "===== END SSE ====="
