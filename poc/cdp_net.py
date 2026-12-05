@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CDP eval with Network event capture (for diagnosing fetch failures)."""
+"""CDP eval with Network + console capture (diagnose fetch failures)."""
 import json
 import sys
 import time
@@ -36,7 +36,7 @@ if "exceptionDetails" in res:
 else:
     print(json.dumps(res.get("result", {}).get("value"), ensure_ascii=False))
 
-ws.settimeout(3)
+ws.settimeout(2)
 end = time.time() + dur
 while time.time() < end:
     try:
@@ -44,15 +44,24 @@ while time.time() < end:
     except Exception:
         continue
     m = msg.get("method")
-    if m not in ("Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFailed"):
-        continue
-    p = msg.get("params", {})
-    url = (p.get("request", {}) or {}).get("url") or (p.get("response", {}) or {}).get("url") or ""
-    if "relay.orcascan.com" in url or p.get("errorText"):
-        print(json.dumps({
-            "event": m,
-            "url": url[:120],
-            "error": p.get("errorText"),
-            "blocked": p.get("blockedReason"),
-            "status": (p.get("response", {}) or {}).get("status"),
-        }))
+    p = msg.get("params", {}) or {}
+    if m == "Runtime.consoleAPICalled":
+        try:
+            txt = " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))
+        except Exception:
+            txt = str(p)[:200]
+        print(json.dumps({"console": txt[:300], "type": p.get("type")}))
+    elif m == "Network.requestWillBeSent":
+        req = p.get("request", {}) or {}
+        url = req.get("url", "")
+        if "relay" in url:
+            print(json.dumps({"req": req.get("method"), "url": url[:100]}))
+    elif m == "Network.responseReceived":
+        resp = p.get("response", {}) or {}
+        url = resp.get("url", "")
+        if "relay" in url:
+            print(json.dumps({"resp": resp.get("status"), "url": url[:100], "acao": (resp.get("headers", {}) or {}).get("access-control-allow-origin")}))
+    elif m == "Network.loadingFailed":
+        url = p.get("url", "")
+        if "relay" in url or p.get("errorText"):
+            print(json.dumps({"fail": p.get("errorText"), "url": url[:100], "blocked": p.get("blockedReason")}))

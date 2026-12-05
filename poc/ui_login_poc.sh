@@ -102,6 +102,15 @@ fi
 curl -s -D out/preflight2_headers.txt -o /dev/null -w 'PREFLIGHT2_HTTP=%{http_code}\n' -X OPTIONS "https://relay.orcascan.com/send/$SID" -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,authorization,x-requested-with,x-device-id,x-requested-by,x-api-version,x-app-version,x-lang,x-notification'
 grep -i 'access-control' out/preflight2_headers.txt || true
 
+echo "=== curl POST with app-like headers"
+UA=$(python3 poc/cdp.py "$WS" poc/js/ua.js | tail -1 | python3 -c "import sys,json;print(json.loads(sys.stdin.read()))" 2>/dev/null)
+echo "UA=$UA"
+curl -s -o /dev/null -w 'POST_UA_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$PSID" -H "User-Agent: $UA" -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"eventName":"relay:test5","data":{"token":"ua5"}}'
+curl -s -o /dev/null -w 'POST_APPHEADERS_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$PSID" -H "User-Agent: $UA" -H 'Origin: https://localhost' -H 'Referer: https://localhost/' -H 'Sec-Fetch-Site: cross-site' -H 'Sec-Fetch-Mode: cors' -H 'Sec-Fetch-Dest: empty' -H 'Content-Type: application/json' -H 'x-requested-with: XMLHttpRequest' -H 'x-requested-by: mobile' -H 'x-api-version: 2.0.0' -H 'x-app-version: 1.0.0' -H 'x-device-id: testdev' -H 'accept: application/json' -d '{"eventName":"relay:test6","data":{"token":"hdrs6"}}'
+sleep 2
+echo "probe_hits2=$(grep -c 'test5\|test6' out/sse_probe.txt 2>/dev/null || true)"
+adb shell which curl || true
+
 echo "=== in-page POST diag to probe sid"
 cat > out/netpost.js <<EOF
 (async () => {
