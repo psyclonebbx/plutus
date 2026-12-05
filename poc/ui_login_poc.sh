@@ -2,6 +2,10 @@
 # UI-login (real key events) + CDP confirm click + relay SSE capture.
 set -u
 mkdir -p out
+echo "=== register fresh account (idempotent)"
+curl -s -o out/register.json -w 'REGISTER_HTTP=%{http_code}\n' -X POST https://api.orcascan.com/users/ -H 'Content-Type: application/json' -d '{"email":"orca.004@psyclone.biz.id","password":"Orca9a7b3c1d2e4Xy!"}' || true
+head -c 200 out/register.json 2>/dev/null; echo
+
 echo "=== install patched apk"
 adb uninstall com.orcascan.bulkbarcodescanner >/dev/null 2>&1 || true
 adb install -r apk/app-debug.apk
@@ -41,7 +45,7 @@ for i in $(seq 1 20); do
 done
 
 echo "=== login via form.submit + api fallback"
-python3 poc/cdp.py "$WS" poc/js/login5.js | tee out/login5.json
+python3 poc/cdp.py "$WS" poc/js/login6.js | tee out/login5.json
 sleep 2
 python3 poc/cdp.py "$WS" poc/js/init_state.js | tee out/state_after_login.json
 
