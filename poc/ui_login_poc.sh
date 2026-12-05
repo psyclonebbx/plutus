@@ -40,45 +40,10 @@ for i in $(seq 1 20); do
   sleep 1
 done
 
-echo "=== fill email (tap + focus + type, with retries)"
-for a in 1 2 3; do
-  python3 poc/cdp.py "$WS" poc/js/focus_email.js >/dev/null 2>&1
-  adb shell input tap 540 916
-  sleep 1
-  adb shell input text "orca.001@psyclone.biz.id"
-  sleep 1
-  S=$(python3 poc/cdp.py "$WS" poc/js/init_state.js | tail -1)
-  echo "email_try$a: $S"
-  echo "$S" | grep -q 'orca.001@psyclone.biz.id' && break
-done
-
-echo "=== fill password (tap + focus + type, with retries)"
-for a in 1 2 3; do
-  python3 poc/cdp.py "$WS" poc/js/focus_password.js >/dev/null 2>&1
-  adb shell input tap 540 1062
-  sleep 1
-  adb shell input text "Orca785f55a96a51Xy9!"
-  sleep 1
-  S=$(python3 poc/cdp.py "$WS" poc/js/init_state.js | tail -1)
-  echo "pass_try$a: ${S:0:400}"
-  echo "$S" | grep -q 'Orca785f55a96a51Xy9!' && break
-done
-S=$(python3 poc/cdp.py "$WS" poc/js/init_state.js | tail -1)
-echo "filled: $S"
-
-echo "=== submit (Enter)"
-adb shell input keyevent 66
-sleep 8
-S=$(python3 poc/cdp.py "$WS" poc/js/init_state.js | tail -1)
-echo "after_enter: $S"
-if ! echo "$S" | grep -q '"token":"'; then
-  echo "=== fallback: click Login"
-  python3 poc/cdp.py "$WS" poc/js/click_login.js
-  sleep 8
-  S=$(python3 poc/cdp.py "$WS" poc/js/init_state.js | tail -1)
-  echo "after_click: $S"
-fi
-echo "$S" > out/state_after_login.json
+echo "=== login via form.submit + api fallback"
+python3 poc/cdp.py "$WS" poc/js/login5.js | tee out/login5.json
+sleep 2
+python3 poc/cdp.py "$WS" poc/js/init_state.js | tee out/state_after_login.json
 
 echo "=== handle device-conflict dialog (Reconnect if present)"
 python3 poc/cdp.py "$WS" poc/js/handle_conflict.js | tee out/conflict.json
