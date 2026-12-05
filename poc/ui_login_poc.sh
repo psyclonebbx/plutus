@@ -66,11 +66,14 @@ done
 echo "SID=[$SID]"
 echo "$SID" > out/sid.txt
 
-echo "=== relay curl self-test"
-curl -s -o out/relay_post.txt -w 'RELAY_POST_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/relay-send/$SID" -H 'Content-Type: application/json' -d '{"eventName":"relay:test","data":{"token":"selftest"}}'
-head -c 200 out/relay_post.txt; echo
+echo "=== relay probes"
+curl -s -o /dev/null -w 'RELAY_SEND_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$SID" -H 'Content-Type: application/json' -H 'Origin: https://localhost' -d '{"eventName":"relay:test","data":{"token":"selftest"}}'
+curl -s -o out/preflight.txt -w 'PREFLIGHT_HTTP=%{http_code}\n' -X OPTIONS "https://relay.orcascan.com/send/$SID" -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,authorization'
+head -c 400 out/preflight.txt; echo
+curl -s -D out/post_headers.txt -o out/post_body.txt -w 'RELAY_SEND2_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$SID" -H 'Content-Type: application/json' -H 'Origin: https://localhost' -d '{"eventName":"relay:test2","data":{"token":"selftest2"}}'
+grep -i 'access-control' out/post_headers.txt || true
 sleep 2
-echo "sse_has_selftest=$(grep -c 'relay:test' out/sse.txt 2>/dev/null || true)"
+echo "sse_selftest=$(grep -c 'selftest' out/sse.txt 2>/dev/null || true)"
 [ -z "$SID" ] && { echo NO_SID; cat out/sse.txt; exit 1; }
 
 echo "=== deep link"
