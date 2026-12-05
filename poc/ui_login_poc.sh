@@ -102,6 +102,26 @@ fi
 curl -s -D out/preflight2_headers.txt -o /dev/null -w 'PREFLIGHT2_HTTP=%{http_code}\n' -X OPTIONS "https://relay.orcascan.com/send/$SID" -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,authorization,x-requested-with,x-device-id,x-requested-by,x-api-version,x-app-version,x-lang,x-notification'
 grep -i 'access-control' out/preflight2_headers.txt || true
 
+echo "=== in-page POST diag to probe sid"
+cat > out/netpost.js <<EOF
+(async () => {
+  const url = 'https://relay.orcascan.com/send/$PSID';
+  const out = {};
+  try {
+    const r = await fetch(url, {method: 'POST', mode: 'cors', headers: {'content-type': 'application/json'}, body: '{"eventName":"relay:test3","data":{"token":"cors3"}}'});
+    out.cors = r.status;
+  } catch (e) { out.cors = 'err:' + String(e).slice(0, 80); }
+  try {
+    const r = await fetch(url, {method: 'POST', mode: 'no-cors', headers: {'content-type': 'text/plain'}, body: '{"eventName":"relay:test4","data":{"token":"nocors4"}}'});
+    out.nocors = r.type;
+  } catch (e) { out.nocors = 'err:' + String(e).slice(0, 80); }
+  return out;
+})()
+EOF
+python3 poc/cdp_net.py "$WS" out/netpost.js 10 | tee out/netpost_res.txt
+sleep 2
+echo "probe_hits=$(grep -c 'test3\|test4' out/sse_probe.txt 2>/dev/null || true)"
+
 echo "=== deep link"
 adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "orcascan://connect?sid=$SID"
 sleep 4
