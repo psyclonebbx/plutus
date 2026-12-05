@@ -22,7 +22,7 @@ if [ -z "$WS" ]; then echo NO_WS; cat out/ws_list.json; exit 1; fi
 echo "$WS" > out/ws_url.txt
 
 echo "=== login via JS"
-python3 poc/cdp.py "$WS" poc/js/login.js | tee out/login.json
+python3 poc/cdp.py "$WS" poc/js/diag_login.js | tee out/login.json
 sleep 2
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_login.json
 
@@ -49,7 +49,7 @@ WS2=$(python3 -c "import json;d=json.load(open('out/ws_list2.json'));u=[p.get('w
 echo "ws2=[$WS2]"
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_deeplink.json
 echo "=== click Confirm via JS"
-python3 poc/cdp.py "$WS" poc/js/confirm.js | tee out/confirm.json
+python3 poc/cdp.py "$WS" poc/js/confirm2.js | tee out/confirm.json
 sleep 8
 echo "===== SSE ====="
 cat out/sse.txt
