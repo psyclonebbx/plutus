@@ -64,6 +64,11 @@ if ! echo "$S" | grep -q '"token":"'; then
 fi
 echo "$S" > out/state_after_login.json
 
+echo "=== handle device-conflict dialog (Reconnect if present)"
+python3 poc/cdp.py "$WS" poc/js/handle_conflict.js | tee out/conflict.json
+sleep 4
+python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_conflict.json
+
 echo "=== relay SSE"
 nohup curl -sN --max-time 200 https://relay.orcascan.com/connect > out/sse.txt 2>&1 &
 SID=""
