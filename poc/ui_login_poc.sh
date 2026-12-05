@@ -81,17 +81,23 @@ done
 echo "SID=[$SID]"
 echo "$SID" > out/sid.txt
 
-echo "=== relay probes"
-curl -s -o /dev/null -w 'RELAY_SEND_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$SID" -H 'Content-Type: application/json' -H 'Origin: https://localhost' -d '{"eventName":"relay:test","data":{"token":"selftest"}}'
-curl -s -o out/preflight.txt -w 'PREFLIGHT_HTTP=%{http_code}\n' -X OPTIONS "https://relay.orcascan.com/send/$SID" -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,authorization'
-head -c 400 out/preflight.txt; echo
-curl -s -D out/post_headers.txt -o out/post_body.txt -w 'RELAY_SEND2_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$SID" -H 'Content-Type: application/json' -H 'Origin: https://localhost' -d '{"eventName":"relay:test2","data":{"token":"selftest2"}}'
-grep -i 'access-control' out/post_headers.txt || true
+echo "=== relay probes (separate stream)"
+nohup curl -sN --max-time 90 https://relay.orcascan.com/connect > out/sse_probe.txt 2>&1 &
+PSID=""
+i=0
+while [ "$i" -lt 20 ]; do
+  i=$((i+1)); sleep 1
+  PSID=$(grep -o '"_sid":"[^"]*"' out/sse_probe.txt 2>/dev/null | head -1 | cut -d'"' -f4 || true)
+  [ -n "$PSID" ] && break
+done
+echo "PSID=[$PSID]"
+if [ -n "$PSID" ]; then
+  curl -s -o /dev/null -w 'PROBE_SEND_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$PSID" -H 'Content-Type: application/json' -H 'Origin: https://localhost' -d '{"eventName":"relay:test","data":{"token":"selftest"}}'
+  sleep 2
+  echo "probe_sse_hit=$(grep -c 'selftest' out/sse_probe.txt 2>/dev/null || true)"
+fi
 curl -s -D out/preflight2_headers.txt -o /dev/null -w 'PREFLIGHT2_HTTP=%{http_code}\n' -X OPTIONS "https://relay.orcascan.com/send/$SID" -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,authorization,x-requested-with,x-device-id,x-requested-by,x-api-version,x-app-version,x-lang,x-notification'
 grep -i 'access-control' out/preflight2_headers.txt || true
-sleep 2
-echo "sse_selftest=$(grep -c 'selftest' out/sse.txt 2>/dev/null || true)"
-[ -z "$SID" ] && { echo NO_SID; cat out/sse.txt; exit 1; }
 
 echo "=== deep link"
 adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "orcascan://connect?sid=$SID"
@@ -125,18 +131,6 @@ cat > out/diag7_relay.js <<EOF
     return {ok: true, status: r.status};
   } catch (e) {
     return {ok: false, err: String(e).slice(0, 200)};
-  }
-})()
-EOF
-(async () => {
-  const sid = '$SID';
-  const r = app.apiData['relay-send'] || {};
-  const info = {href: r.href || null, sid};
-  try {
-    const res = await app.request(r.href + '/' + sid, 'POST', {eventName: 'relay:login', data: {token: app.authToken}}, 'json');
-    return {info, ok: true, res: JSON.stringify(res).slice(0, 160)};
-  } catch (e) {
-    return {info, ok: false, err: String(e).slice(0, 200), msg: (e && e.message) || null};
   }
 })()
 EOF
