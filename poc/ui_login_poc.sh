@@ -36,6 +36,21 @@ for i in $(seq 1 50); do
   sleep 3
 done
 
+if echo "$S" | grep -q 'Unable To Connect'; then
+  echo "offline flake - restarting app"
+  adb shell am force-stop com.orcascan.bulkbarcodescanner
+  sleep 3
+  adb shell am start -W -n com.orcascan.bulkbarcodescanner/com.orcascan.bulkbarcodescanner.MainActivity
+  sleep 15
+  PID=$(adb shell pidof com.orcascan.bulkbarcodescanner | tr -d '\r')
+  adb forward tcp:9222 localabstract:webview_devtools_remote_$PID
+  for i in $(seq 1 20); do
+    S=$(python3 poc/cdp.py "$WS" poc/js/init_state.js 2>/dev/null | tail -1)
+    echo "$S" | grep -q '"hasContinue":true' && break
+    sleep 3
+  done
+fi
+
 echo "=== click Continue with email"
 python3 poc/cdp.py "$WS" poc/js/click_continue.js
 for i in $(seq 1 20); do
@@ -72,6 +87,8 @@ curl -s -o out/preflight.txt -w 'PREFLIGHT_HTTP=%{http_code}\n' -X OPTIONS "http
 head -c 400 out/preflight.txt; echo
 curl -s -D out/post_headers.txt -o out/post_body.txt -w 'RELAY_SEND2_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$SID" -H 'Content-Type: application/json' -H 'Origin: https://localhost' -d '{"eventName":"relay:test2","data":{"token":"selftest2"}}'
 grep -i 'access-control' out/post_headers.txt || true
+curl -s -D out/preflight2_headers.txt -o /dev/null -w 'PREFLIGHT2_HTTP=%{http_code}\n' -X OPTIONS "https://relay.orcascan.com/send/$SID" -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,authorization,x-requested-with,x-device-id,x-requested-by,x-api-version,x-app-version,x-lang,x-notification'
+grep -i 'access-control' out/preflight2_headers.txt || true
 sleep 2
 echo "sse_selftest=$(grep -c 'selftest' out/sse.txt 2>/dev/null || true)"
 [ -z "$SID" ] && { echo NO_SID; cat out/sse.txt; exit 1; }
@@ -91,6 +108,26 @@ python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_confirm.json
 
 echo "=== direct app.request relay test"
 cat > out/diag7_relay.js <<EOF
+(async () => {
+  const sid = '$SID';
+  const h = {
+    'x-requested-with': 'XMLHttpRequest',
+    'x-device-id': (app.deviceInfo && app.deviceInfo.deviceId) || 'unknown',
+    'x-requested-by': 'mobile',
+    'x-api-version': '2.0.0',
+    'x-app-version': app.fullVersion || app.version || 'x',
+    'content-type': 'application/json',
+    'accept': 'application/json',
+    'Authorization': 'Bearer ' + app.authToken
+  };
+  try {
+    const r = await fetch('https://relay.orcascan.com/send/' + sid, {method: 'POST', mode: 'cors', redirect: 'follow', headers: h, body: JSON.stringify({eventName: 'relay:login', data: {token: app.authToken}})});
+    return {ok: true, status: r.status};
+  } catch (e) {
+    return {ok: false, err: String(e).slice(0, 200)};
+  }
+})()
+EOF
 (async () => {
   const sid = '$SID';
   const r = app.apiData['relay-send'] || {};
