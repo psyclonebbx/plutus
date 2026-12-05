@@ -102,7 +102,7 @@ cat > out/diag7_relay.js <<EOF
 EOF
 python3 poc/cdp.py "$WS" out/diag7_relay.js | tee out/diag7.json
 sleep 5
-echo "sse_has_token_after_direct=$(grep -c '"'"'"token":"'"'"' out/sse.txt 2>/dev/null || true)"
+echo "sse_has_relay_login=$(grep -c 'relay:login' out/sse.txt 2>/dev/null || true)"
 
 echo "===== SSE ====="
 cat out/sse.txt
