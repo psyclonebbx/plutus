@@ -64,10 +64,6 @@ python3 poc/cdp.py "$WS" poc/js/login6.js | tee out/login5.json
 sleep 2
 python3 poc/cdp.py "$WS" poc/js/init_state.js | tee out/state_after_login.json
 
-echo "=== network diag to relay"
-sed "s/PROBESID/$PSID/" poc/js/diag_net.js > out/diag_net_psid.js
-python3 poc/cdp_net.py "$WS" out/diag_net_psid.js 12 | tee out/netdiag.txt
-
 echo "=== dispatch Reconnect (dialog event)"
 python3 poc/cdp.py "$WS" poc/js/conflict6.js | tee out/conflict.json
 sleep 5
@@ -110,6 +106,10 @@ curl -s -o /dev/null -w 'POST_UA_HTTP=%{http_code}\n' -X POST "https://relay.orc
 curl -s -o /dev/null -w 'POST_APPHEADERS_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/send/$PSID" -H "User-Agent: $UA" -H 'Origin: https://localhost' -H 'Referer: https://localhost/' -H 'Sec-Fetch-Site: cross-site' -H 'Sec-Fetch-Mode: cors' -H 'Sec-Fetch-Dest: empty' -H 'Content-Type: application/json' -H 'x-requested-with: XMLHttpRequest' -H 'x-requested-by: mobile' -H 'x-api-version: 2.0.0' -H 'x-app-version: 1.0.0' -H 'x-device-id: testdev' -H 'accept: application/json' -d '{"eventName":"relay:test6","data":{"token":"hdrs6"}}'
 sleep 2
 echo "probe_hits2=$(grep -c 'test5\|test6' out/sse_probe.txt 2>/dev/null || true)"
+
+echo "=== network diag to relay (cross-host POST comparison)"
+sed "s/PROBESID/$PSID/" poc/js/diag_net.js > out/diag_net_psid.js
+python3 poc/cdp_net.py "$WS" out/diag_net_psid.js 12 | tee out/netdiag.txt
 adb shell which curl || true
 
 echo "=== in-page POST diag to probe sid"
