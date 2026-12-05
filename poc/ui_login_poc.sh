@@ -65,6 +65,12 @@ while [ "$i" -lt 40 ]; do
 done
 echo "SID=[$SID]"
 echo "$SID" > out/sid.txt
+
+echo "=== relay curl self-test"
+curl -s -o out/relay_post.txt -w 'RELAY_POST_HTTP=%{http_code}\n' -X POST "https://relay.orcascan.com/relay-send/$SID" -H 'Content-Type: application/json' -d '{"eventName":"relay:test","data":{"token":"selftest"}}'
+head -c 200 out/relay_post.txt; echo
+sleep 2
+echo "sse_has_selftest=$(grep -c 'relay:test' out/sse.txt 2>/dev/null || true)"
 [ -z "$SID" ] && { echo NO_SID; cat out/sse.txt; exit 1; }
 
 echo "=== deep link"
@@ -79,6 +85,24 @@ echo "=== dispatch Confirm (dialog event)"
 python3 poc/cdp.py "$WS" poc/js/confirm6.js | tee out/confirm.json
 sleep 10
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_confirm.json
+
+echo "=== direct app.request relay test"
+cat > out/diag7_relay.js <<EOF
+(async () => {
+  const sid = '$SID';
+  const r = app.apiData['relay-send'] || {};
+  const info = {href: r.href || null, sid};
+  try {
+    const res = await app.request(r.href + '/' + sid, 'POST', {eventName: 'relay:login', data: {token: app.authToken}}, 'json');
+    return {info, ok: true, res: JSON.stringify(res).slice(0, 160)};
+  } catch (e) {
+    return {info, ok: false, err: String(e).slice(0, 200), msg: (e && e.message) || null};
+  }
+})()
+EOF
+python3 poc/cdp.py "$WS" out/diag7_relay.js | tee out/diag7.json
+sleep 5
+echo "sse_has_token_after_direct=$(grep -c '"'"'"token":"'"'"' out/sse.txt 2>/dev/null || true)"
 
 echo "===== SSE ====="
 cat out/sse.txt
