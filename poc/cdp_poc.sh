@@ -22,7 +22,7 @@ if [ -z "$WS" ]; then echo NO_WS; cat out/ws_list.json; exit 1; fi
 echo "$WS" > out/ws_url.txt
 
 echo "=== login via JS"
-python3 poc/cdp.py "$WS" poc/js/login3.js | tee out/login.json
+python3 poc/cdp.py "$WS" poc/js/login4.js | tee out/login.json
 sleep 2
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_login.json
 
