@@ -1,6 +1,6 @@
 (async () => {
-  const EMAIL = 'orca.005@psyclone.biz.id';
-  const PASS = 'Orca5f8e2d9c1b3Xy!';
+  const EMAIL = 'orca.006@psyclone.biz.id';
+  const PASS = 'Orca6c9d4e8f2a7Xy!';
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const txt = (e) => (e.textContent || '').trim();
   let f = document.getElementById('loginForm');

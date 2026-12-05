@@ -3,7 +3,7 @@
 set -u
 mkdir -p out
 echo "=== register fresh account (idempotent)"
-curl -s -o out/register.json -w 'REGISTER_HTTP=%{http_code}\n' -X POST https://api.orcascan.com/users/ -H 'Content-Type: application/json' -d '{"email":"orca.005@psyclone.biz.id","password":"Orca5f8e2d9c1b3Xy!"}' || true
+curl -s -o out/register.json -w 'REGISTER_HTTP=%{http_code}\n' -X POST https://api.orcascan.com/users/ -H 'Content-Type: application/json' -d '{"email":"orca.006@psyclone.biz.id","password":"Orca6c9d4e8f2a7Xy!"}' || true
 head -c 200 out/register.json 2>/dev/null; echo
 
 echo "=== install patched apk"
@@ -144,32 +144,6 @@ echo "=== dispatch Confirm (dialog event)"
 python3 poc/cdp.py "$WS" poc/js/confirm6.js | tee out/confirm.json
 sleep 10
 python3 poc/cdp.py "$WS" poc/js/state.js | tee out/state_after_confirm.json
-
-echo "=== direct app.request relay test"
-cat > out/diag7_relay.js <<EOF
-(async () => {
-  const sid = '$SID';
-  const h = {
-    'x-requested-with': 'XMLHttpRequest',
-    'x-device-id': (app.deviceInfo && app.deviceInfo.deviceId) || 'unknown',
-    'x-requested-by': 'mobile',
-    'x-api-version': '2.0.0',
-    'x-app-version': app.fullVersion || app.version || 'x',
-    'content-type': 'application/json',
-    'accept': 'application/json',
-    'Authorization': 'Bearer ' + app.authToken
-  };
-  try {
-    const r = await fetch('https://relay.orcascan.com/send/' + sid, {method: 'POST', mode: 'cors', redirect: 'follow', headers: h, body: JSON.stringify({eventName: 'relay:login', data: {token: app.authToken}})});
-    return {ok: true, status: r.status};
-  } catch (e) {
-    return {ok: false, err: String(e).slice(0, 200)};
-  }
-})()
-EOF
-python3 poc/cdp.py "$WS" out/diag7_relay.js | tee out/diag7.json
-sleep 5
-echo "sse_has_relay_login=$(grep -c 'relay:login' out/sse.txt 2>/dev/null || true)"
 
 echo "===== SSE ====="
 cat out/sse.txt
